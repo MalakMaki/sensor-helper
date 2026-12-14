@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sensor set-up helper</title>
+<meta name="claude:search" content="An interactive step-by-step helper that suggests which home sensors a carer needs. The person picks a condition, the questions they want answered, which rooms the home has and whether the patient will wear a wrist device. A live floor plan shows where each suggested sensor goes, with a list that marks what is in the project's ordered kit and what is a suggested extra. Looks like a calm, high-contrast form beside a plan drawing. Also known as a sensor selector, sensor wizard or care-monitoring checklist.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Plan: one legible face (designed for low-vision readers, fitting for carers), a calm teal-ink palette,
+   and a live floor plan that fills in as choices are made. Solid disc = in our kit, dashed ring = not ordered. */
+:root{
+  --bg:#eef3f2; --surface:#ffffff; --ink:#12302f; --muted:#496463; --line:#cbdad8; --room:#f7faf9; --wall:#8aa5a2;
+  --accent:#0b6b6b; --accent-ink:#ffffff; --accent-soft:#dff0ee;
+  --extra:#935400; --extra-soft:#fbefd9; --warn-soft:#fff4d6; --focus:#0a58ca;
+  --font:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1e1e; --surface:#162928; --ink:#e4f0ee; --muted:#9db8b5; --line:#2c4644; --room:#1a2f2e; --wall:#5d7f7b;
+  --accent:#4fc3bd; --accent-ink:#06201f; --accent-soft:#1d3b3a; --extra:#f0b45a; --extra-soft:#3a2d12; --warn-soft:#3a3214; --focus:#8ab4ff;
+  color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0f1e1e; --surface:#162928; --ink:#e4f0ee; --muted:#9db8b5; --line:#2c4644; --room:#1a2f2e; --wall:#5d7f7b;
+  --accent:#4fc3bd; --accent-ink:#06201f; --accent-soft:#1d3b3a; --extra:#f0b45a; --extra-soft:#3a2d12; --warn-soft:#3a3214; --focus:#8ab4ff;
+  color-scheme:dark;}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:18px/1.55 var(--font)}
+h1,h2,h3{line-height:1.2;text-wrap:balance;margin:0}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 56px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header id="top">
+<style>
+header .kicker{font-size:15px;color:var(--muted);letter-spacing:.02em;margin:0 0 4px}
+header h1{font-size:clamp(28px,4.2vw,40px);font-weight:700}
+header .lede{max-width:62ch;margin:8px 0 14px;color:var(--muted)}
+.banner{display:flex;gap:10px;align-items:flex-start;background:var(--warn-soft);border:1px solid var(--line);border-left:6px solid var(--extra);border-radius:8px;padding:10px 14px;font-size:16px;max-width:900px}
+.banner b{white-space:nowrap}
+</style>
+<p class="kicker">UCL COMP0016 Team 13 &middot; healthcare IoT project</p>
+<h1>Sensor set-up helper</h1>
+<p class="lede">Tell us about the person you care for and what you want to know. We suggest which sensors to use and where to put them.</p>
+<div class="banner" role="note"><b>Prototype.</b><span>Based on our draft sensor guide (8 Dec 2026). Not reviewed by clinicians and not medical advice. Nothing you choose here is saved or sent anywhere.</span></div>
+</header>
+
+<div class="layout" id="layout">
+<style>
+.layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:24px;margin-top:22px;align-items:start}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px}
+.steps{display:flex;gap:6px;list-style:none;margin:0 0 18px;padding:0}
+.steps li{flex:1;border-top:5px solid var(--line);padding-top:6px;font-size:14px;color:var(--muted)}
+.steps li.done{border-color:var(--accent)}
+.steps li.now{border-color:var(--accent);color:var(--ink);font-weight:700}
+#stage h2{font-size:26px;margin-bottom:6px}
+#stage h2:focus{outline:none}
+.hint{color:var(--muted);margin:0 0 16px;font-size:16px}
+fieldset{border:0;margin:0 0 18px;padding:0;min-width:0}
+legend{font-weight:700;font-size:17px;padding:0;margin-bottom:8px}
+.opt{display:flex;gap:12px;align-items:flex-start;border:2px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:8px;cursor:pointer;background:var(--surface)}
+.opt:hover{border-color:var(--accent)}
+.opt:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.opt input{width:24px;height:24px;margin:2px 0 0;flex:none;accent-color:var(--accent)}
+.opt .t{display:block;font-weight:700}
+.opt .s{display:block;color:var(--muted);font-size:15px;margin-top:2px}
+.tag{display:inline-block;font-size:13px;border-radius:99px;padding:1px 9px;margin:4px 6px 0 0;border:1px solid var(--line);color:var(--muted);background:var(--surface)}
+.tag.extra{color:var(--extra);border-color:var(--extra);border-style:dashed;background:var(--extra-soft)}
+.tag.sug{color:var(--accent);border-color:var(--accent)}
+.nav{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.btn{border:2px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer;min-height:46px}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.link{background:none;border:0;color:var(--accent);text-decoration:underline;cursor:pointer;padding:6px 2px;font-size:16px}
+.note{font-size:15px;color:var(--muted);margin:8px 0 0}
+</style>
+<section class="panel" aria-labelledby="stage-h">
+  <ol class="steps" id="steps" aria-label="Progress"></ol>
+  <div id="stage" aria-live="polite"></div>
+</section>
+
+<aside class="planbox" aria-labelledby="plan-h">
+<style>
+.planbox{position:sticky;top:12px}
+@media (max-width:900px){.planbox{position:static}}
+.planbox .panel{padding:16px}
+.planbox h2{font-size:20px}
+#plan{width:100%;height:auto;display:block;margin:10px 0 6px}
+#plan .room{fill:var(--room);stroke:var(--wall);stroke-width:2}
+#plan .room.off{fill:url(#hatch)}
+#plan .rl{fill:var(--muted);font:700 14px var(--font)}
+#plan .rl.off{opacity:.55}
+#plan .mk text{font:700 14px var(--font);text-anchor:middle;dominant-baseline:central}
+#plan .mk.kit circle{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+#plan .mk.kit text{fill:var(--accent-ink)}
+#plan .mk.extra circle{fill:var(--surface);stroke:var(--extra);stroke-width:3;stroke-dasharray:4 3}
+#plan .mk.extra text{fill:var(--extra)}
+#plan .door{stroke:var(--accent);stroke-width:5;stroke-linecap:round}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--muted);align-items:center}
+.legend i{display:inline-block;width:16px;height:16px;border-radius:50%;vertical-align:-3px;margin-right:6px}
+.legend .k{background:var(--accent)}
+.legend .e{border:3px dashed var(--extra);background:var(--surface)}
+.empty-plan{font-size:15px;color:var(--muted);margin:0}
+</style>
+<div class="panel">
+  <h2 id="plan-h">Your home so far</h2>
+  <svg id="plan" viewBox="0 0 600 380" role="img" aria-label="Floor plan showing where the suggested sensors go"></svg>
+  <div class="legend"><span><i class="k"></i>In our ordered kit</span><span><i class="e"></i>Suggested extra, not ordered</span></div>
+  <p class="note" id="plan-note">Example layout. Your home will differ; the numbers match the list.</p>
+</div>
+</aside>
+</div>
+</div>
+
+<script id="logic">
+/* ---------- Data, taken from "Sensor guide for carers: sensors by condition and activity" (draft, 8 Dec 2026) ---------- */
+const SENSOR_TYPES = {
+  contact:  {name:"Door/window contact sensor", model:"Shelly BLU Door/Window", kit:true},
+  motion:   {name:"Motion sensor", model:"Shelly BLU Motion", kit:true},
+  presence: {name:"Presence sensor (mmWave)", model:"SONOFF SNZB-06P", kit:true, note:"Distance and fall reporting are not confirmed for this model."},
+  bed:      {name:"Bed or chair sensor", model:"Model still to confirm", kit:true},
+  wearable: {name:"Wrist wearable", model:"LILYGO T-Watch S3 Plus", kit:true, note:"Fall detection needs software we still have to write."},
+  display:  {name:"Home display", model:"ESP32 with E-Ink screen", kit:true, note:"Shows the day's care schedule and alerts. It is not a sensor."},
+  plug:     {name:"Smart plug with power reading", model:"Not in our kit", kit:false},
+  leak:     {name:"Water leak sensor", model:"Not in our kit", kit:false},
+  temp:     {name:"Temperature and humidity sensor", model:"Not in our kit", kit:false}
+};
+
+/* x,y are positions on the example floor plan (600 x 380). needs lists rooms or features the home must have. */
+const PLACEMENTS = {
+  door_front:   {type:"contact", label:"Front door",            place:"On the front door frame.", needs:[], x:480, y:358, door:true},
+  door_back:    {type:"contact", label:"Back door",             place:"On the back door frame.", needs:["backDoor"], x:578, y:110, door:true},
+  fridge:       {type:"contact", label:"Fridge door",           place:"On the fridge door.", needs:["kitchen"], x:555, y:48},
+  door_bath:    {type:"contact", label:"Bathroom door",         place:"On the bathroom door, to see time spent inside.", needs:["bathroom"], x:280, y:190, door:true},
+  pillbox:      {type:"contact", label:"Pill box lid",          place:"On the lid of the pill box, wherever it is kept.", needs:[], x:null, y:null},
+  motion_hall:  {type:"motion",  label:"Hallway",               place:"High on a wall or in a corner of the hallway.", needs:["hallway"], x:120, y:222},
+  motion_kit:   {type:"motion",  label:"Kitchen",               place:"High on a wall or in a corner of the kitchen.", needs:["kitchen"], x:450, y:130},
+  motion_bath:  {type:"motion",  label:"Bathroom",              place:"High on a wall or in a corner of the bathroom.", needs:["bathroom"], x:280, y:90},
+  presence_bed: {type:"presence",label:"Bedroom",               place:"Facing the bed.", needs:["bedroom"], x:150, y:100},
+  presence_liv: {type:"presence",label:"Living room",           place:"Facing the favourite chair.", needs:["living"], x:110, y:322},
+  bed_sensor:   {type:"bed",     label:"Bed",                   place:"Under the mattress.", needs:["bedroom"], x:62, y:88},
+  chair_sensor: {type:"bed",     label:"Main chair",            place:"Under the seat cushion of the main chair.", needs:["living"], x:260, y:322},
+  wearable:     {type:"wearable",label:"",                      place:"Worn on the wrist.", needs:[], x:null, y:null},
+  display:      {type:"display", label:"",                      place:"In the kitchen or living room, at eye level.", needs:[], x:null, y:null},
+  plug_kettle:  {type:"plug",    label:"Kettle or cooker",      place:"Between the wall socket and the kettle or other appliance.", needs:["kitchen"], x:430, y:48},
+  leak_bath:    {type:"leak",    label:"Bathroom floor",        place:"On the bathroom floor.", needs:["bathroom"], x:280, y:150},
+  leak_kit:     {type:"leak",    label:"Under the kitchen sink",place:"Under the kitchen sink.", needs:["kitchen"], x:370, y:48},
+  temp_bed:     {type:"temp",    label:"Bedroom",               place:"Away from heaters and windows.", needs:["bedroom"], x:190, y:150},
+  temp_liv:     {type:"temp",    label:"Living room",           place:"Away from heaters and windows.", needs:["living"], x:60, y:290}
+};
+
+const CONCERNS = [
+  {id:"leave_night",   group:"Safety and wandering", text:"Have they left the house at night?",                    use:["door_front","door_back"]},
+  {id:"eating",        group:"Eating and drinking",  text:"Are they eating, and making meals and drinks?",         use:["fridge","motion_kit"]},
+  {id:"plug",          group:"Eating and drinking",  text:"Has the kettle or cooker been left on, or not used?",   use:["plug_kettle"], extra:true},
+  {id:"leak",          group:"Eating and drinking",  text:"Have taps been left running, or has water overflowed?", use:["leak_bath","leak_kit"], extra:true},
+  {id:"sleep_night",   group:"Sleep and nights",     text:"Are they sleeping, and getting up at night?",           use:["bed_sensor","motion_hall"]},
+  {id:"bed_more",      group:"Sleep and nights",     text:"Are they spending more time in bed, or having restless nights?", use:["bed_sensor","presence_bed"]},
+  {id:"got_up",        group:"Sleep and nights",     text:"Did they get up this morning?",                         use:["motion_hall"]},
+  {id:"bathroom_long", group:"Bathroom",             text:"Have they been in the bathroom too long?",              use:["door_bath","motion_bath"]},
+  {id:"bathroom_night",group:"Bathroom",             text:"How often do they go to the bathroom at night?",        use:["motion_hall","motion_bath","door_bath"]},
+  {id:"fallen_still",  group:"Movement and falls",   text:"Have they fallen, or been still for too long?",         use:["presence_bed","presence_liv","chair_sensor","wearable"]},
+  {id:"moving_less",   group:"Movement and falls",   text:"Are they moving less than usual?",                      use:["motion_hall","motion_bath","presence_liv","wearable"]},
+  {id:"temp",          group:"Movement and falls",   text:"Is a room too cold or too hot?",                        use:["temp_bed","temp_liv"], extra:true},
+  {id:"meds",          group:"Medication",           text:"Are they taking medication on time?",                   use:["pillbox"]},
+  {id:"visitors",      group:"Visitors and help",    text:"Has anyone visited?",                                   use:["door_front"]},
+  {id:"help_now",      group:"Visitors and help",    text:"Do they need help now?",                                use:["wearable"]}
+];
+
+const CONDITIONS = [
+  {id:"dementia",   name:"Dementia / Alzheimer's", short:"Dementia",    defaults:["leave_night","eating","sleep_night","bathroom_long"], suggest:["plug","leak"], display:true},
+  {id:"frailty",    name:"Frailty and falls risk", short:"Frailty",     defaults:["fallen_still","got_up","bathroom_night"],             suggest:["plug","temp"], display:false},
+  {id:"parkinsons", name:"Parkinson's disease",    short:"Parkinson's", defaults:["moving_less","sleep_night","meds"],                   suggest:[],              display:false},
+  {id:"palliative", name:"Palliative / end-of-life care", short:"Palliative", defaults:["bed_more","sleep_night","visitors","help_now"], suggest:["temp"],        display:true}
+];
+
+const ROOMS = [
+  {id:"bedroom",  name:"Bedroom"}, {id:"living", name:"Living room"}, {id:"kitchen", name:"Kitchen"},
+  {id:"bathroom", name:"Bathroom"}, {id:"hallway", name:"Hallway"}
+];
+
+function newState(){
+  return {step:0, conditions:[], concerns:[], rooms:{bedroom:true,living:true,kitchen:true,bathroom:true,hallway:true},
+          backDoor:true, wearable:"yes", display:false, displayTouched:false};
+}
+
+/* ---------- The pure recommendation function ---------- */
+function hasNeed(state, n){ return n==="backDoor" ? !!state.backDoor : !!state.rooms[n]; }
+
+function recommend(state){
+  const byId = Object.fromEntries(CONCERNS.map(c=>[c.id,c]));
+  const chosen = state.concerns.map(id=>byId[id]).filter(Boolean);
+  const wants = {};   // placement id -> list of concern ids (or "package")
+  const add = (pid, why)=>{ (wants[pid] = wants[pid]||[]).includes(why) || wants[pid].push(why); };
+  chosen.forEach(c=>c.use.forEach(pid=>add(pid, c.id)));
+  const conds = state.conditions.map(id=>CONDITIONS.find(c=>c.id===id)).filter(Boolean);
+  if(conds.length && state.wearable!=="no") add("wearable","package");
+  if(state.display) add("display","package");
+  if(state.wearable==="no") delete wants.wearable;
+
+  const items = [], dropped = [];
+  Object.keys(wants).forEach(pid=>{
+    const p = PLACEMENTS[pid];
+    const missing = p.needs.filter(n=>!hasNeed(state,n));
+    if(missing.length){ dropped.push({id:pid, label:SENSOR_TYPES[p.type].name+(p.label?": "+p.label:""), missing}); return; }
+    let x=p.x, y=p.y, room=null;
+    if(pid==="display"){
+      if(state.rooms.kitchen){ x=495; y=48; } else if(state.rooms.living){ x=340; y=290; } else { x=400; y=300; }
+    }
+    const t = SENSOR_TYPES[p.type];
+    items.push({id:pid, type:p.type, name:t.name, model:t.model, label:p.label, place:p.place, note:t.note||"",
+                inKit:t.kit, why:wants[pid], x, y, door:!!p.door});
+  });
+  const order = Object.keys(SENSOR_TYPES);
+  items.sort((a,b)=> (b.inKit-a.inKit) || (order.indexOf(a.type)-order.indexOf(b.type)) || (Object.keys(PLACEMENTS).indexOf(a.id)-Object.keys(PLACEMENTS).indexOf(b.id)));
+  items.forEach((it,i)=>it.n=i+1);
+
+  const present = new Set(items.map(i=>i.id));
+  const coverage = chosen.map(c=>{
+    const have = c.use.filter(p=>present.has(p)), lack = c.use.filter(p=>!present.has(p));
+    return {id:c.id, text:c.text, extra:!!c.extra, status: !have.length ? "none" : lack.length ? "partial" : "full", lacking:lack};
+  });
+  const counts = {};
+  items.forEach(i=>{ counts[i.type]=(counts[i.type]||0)+1; });
+  const ids = new Set(items.map(i=>i.id));
+  const flags = {
+    consentRooms: ["bed_sensor","presence_bed","door_bath","motion_bath","temp_bed"].some(i=>ids.has(i)),
+    wearable: ids.has("wearable"), wearableUnsure: ids.has("wearable") && state.wearable==="unsure",
+    wearableDeclined: state.wearable==="no" && (state.concerns.includes("fallen_still")||state.concerns.includes("help_now")||state.concerns.includes("moving_less")),
+    hasExtras: items.some(i=>!i.inKit)
+  };
+  return {items, coverage, dropped, counts, flags, conditions:conds};
+}
+
+function applyConditionDefaults(state){
+  const set = new Set();
+  state.conditions.forEach(id=>CONDITIONS.find(c=>c.id===id).defaults.forEach(d=>set.add(d)));
+  return set;
+}
+function toggleCondition(state, id, on){
+  const had = new Set(applyConditionDefaults(state));
+  state.conditions = state.conditions.filter(c=>c!==id);
+  if(on) state.conditions.push(id);
+  const now = applyConditionDefaults(state);
+  const cond = CONDITIONS.find(c=>c.id===id);
+  if(on) cond.defaults.forEach(d=>{ if(!state.concerns.includes(d)) state.concerns.push(d); });
+  else cond.defaults.forEach(d=>{ if(!now.has(d)) state.concerns = state.concerns.filter(c=>c!==d); });
+  if(!state.displayTouched) state.display = state.conditions.some(c=>CONDITIONS.find(x=>x.id===c).display);
+}
+if(typeof module!=="undefined") module.exports = {SENSOR_TYPES,PLACEMENTS,CONCERNS,CONDITIONS,ROOMS,newState,recommend,toggleCondition};
+</script>
+
+<script id="ui">
+/* ---------- Interface ---------- */
+const S = newState();
+const STEP_NAMES = ["Condition","What to know","The home","Your set-up"];
+const $ = s=>document.querySelector(s);
+const esc = s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const concernById = id=>CONCERNS.find(c=>c.id===id);
+const condShort = id=>CONDITIONS.find(c=>c.id===id).short;
+
+const LAYOUT = [
+  {id:"bedroom", name:"Bedroom",     x:20,  y:20,  w:200, h:170},
+  {id:"bathroom",name:"Bathroom",    x:220, y:20,  w:120, h:170},
+  {id:"kitchen", name:"Kitchen",     x:340, y:20,  w:240, h:170},
+  {id:"hallway", name:"Hallway",     x:20,  y:190, w:560, h:60},
+  {id:"living",  name:"Living room", x:20,  y:250, w:360, h:110},
+  {id:"entrance",name:"Entrance",    x:380, y:250, w:200, h:110}
+];
+
+function drawPlan(rec){
+  const pat = '<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="var(--room)"/><line x1="0" y1="0" x2="0" y2="8" stroke="var(--line)" stroke-width="3"/></pattern></defs>';
+  let g = pat;
+  LAYOUT.forEach(r=>{
+    const off = r.id!=="entrance" && !S.rooms[r.id];
+    g += `<rect class="room${off?" off":""}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"/>`;
+    g += `<text class="rl${off?" off":""}" x="${r.x+10}" y="${r.y+(r.id==="hallway"?38:22)}">${r.name}${off?" (not in this home)":""}</text>`;
+  });
+  rec.items.filter(i=>i.x!=null).forEach(i=>{
+    g += `<g class="mk ${i.inKit?"kit":"extra"}" transform="translate(${i.x} ${i.y})"><title>${esc(i.n+". "+i.name+(i.label?": "+i.label:""))}</title><circle r="15"/><text>${i.n}</text></g>`;
+  });
+  $("#plan").innerHTML = g;
+  const wear = rec.items.filter(i=>i.x==null);
+  $("#plan-note").textContent = (rec.items.length ? "Example layout. Your home will differ; the numbers match the list." : "Markers appear here as you choose.")
+    + (wear.length ? " Not on the plan: "+wear.map(w=>w.n+" "+w.name.toLowerCase()).join(", ")+"." : "");
+}
+
+function renderSteps(){
+  $("#steps").innerHTML = STEP_NAMES.map((n,i)=>`<li class="${i<S.step?"done":i===S.step?"now":""}"${i===S.step?' aria-current="step"':""}>${i+1}. ${n}</li>`).join("");
+}
+
+function go(step){
+  S.step = step; renderSteps(); renderStage();
+  const h = $("#stage h2"); if(h){ h.setAttribute("tabindex","-1"); h.focus({preventScroll:false}); }
+}
+
+function renderStage(){
+  const st = $("#stage");
+  if(S.step===0){
+    st.innerHTML = `<h2 id="stage-h">Who is this for?</h2>
+      <p class="hint">Choose one or more. If you are not sure, skip this and choose by what you want to know.</p>
+      <fieldset><legend class="sr" style="position:absolute;left:-9999px">Conditions</legend>
+      ${CONDITIONS.map(c=>`<label class="opt"><input type="checkbox" name="cond" value="${c.id}" ${S.conditions.includes(c.id)?"checked":""}>
+        <span><span class="t">${esc(c.name)}</span><span class="s">Usually wants to know: ${c.defaults.map(d=>esc(concernById(d).text.replace(/\?$/,"").toLowerCase())).join("; ")}.</span></span></label>`).join("")}
+      </fieldset>
+      <div class="nav"><button class="btn" id="next">Next: what do you want to know?</button>
+      <button class="link" id="example" type="button">See an example result</button></div>`;
+  } else if(S.step===1){
+    const groups = [...new Set(CONCERNS.map(c=>c.group))];
+    st.innerHTML = `<h2 id="stage-h">What do you want to know?</h2>
+      <p class="hint">We ticked the usual questions for the condition you chose. Change them as you like.</p>
+      ${groups.map(g=>`<fieldset><legend>${esc(g)}</legend>${CONCERNS.filter(c=>c.group===g).map(c=>{
+        const forC = S.conditions.filter(id=>CONDITIONS.find(x=>x.id===id).defaults.includes(c.id)).map(condShort);
+        const sugC = S.conditions.filter(id=>CONDITIONS.find(x=>x.id===id).suggest.includes(c.id)).map(condShort);
+        return `<label class="opt"><input type="checkbox" name="concern" value="${c.id}" ${S.concerns.includes(c.id)?"checked":""}>
+          <span><span class="t">${esc(c.text)}</span>
+          <span class="s">${c.extra?'<span class="tag extra">Needs a sensor we have not ordered</span>':""}${forC.length?`<span class="tag sug">Usual for ${esc(forC.join(", "))}</span>`:""}${sugC.length?`<span class="tag sug">Often added for ${esc(sugC.join(", "))}</span>`:""}</span></span></label>`;}).join("")}</fieldset>`).join("")}
+      <div class="nav"><button class="btn ghost" id="back">Back</button><button class="btn" id="next">Next: the home</button>
+      <span class="note" id="need" hidden>Choose at least one question to continue.</span></div>`;
+    syncNext();
+  } else if(S.step===2){
+    st.innerHTML = `<h2 id="stage-h">Tell us about the home</h2>
+      <p class="hint">We only suggest sensors for rooms that exist.</p>
+      <fieldset><legend>Which of these does the home have?</legend>
+      ${ROOMS.map(r=>`<label class="opt"><input type="checkbox" name="room" value="${r.id}" ${S.rooms[r.id]?"checked":""}><span class="t">${r.name}</span></label>`).join("")}
+      <label class="opt"><input type="checkbox" name="backDoor" ${S.backDoor?"checked":""}><span class="t">A back door to the outside</span></label></fieldset>
+      <fieldset><legend>Will they wear a wrist device?</legend>
+      ${[["yes","Yes, they are happy to wear it",""],["unsure","Not sure yet","We will flag this to check, especially for people with dementia."],["no","No","We will leave it out and tell you what that means."]].map(([v,t,s])=>
+        `<label class="opt"><input type="radio" name="wear" value="${v}" ${S.wearable===v?"checked":""}><span><span class="t">${t}</span>${s?`<span class="s">${s}</span>`:""}</span></label>`).join("")}</fieldset>
+      <fieldset><legend>A display in the home</legend>
+      <label class="opt"><input type="checkbox" name="display" ${S.display?"checked":""}><span><span class="t">Show the day's care schedule and alerts on a home display</span><span class="s">An e-ink screen at eye level. Ticked for dementia and palliative care in our guide.</span></span></label></fieldset>
+      <div class="nav"><button class="btn ghost" id="back">Back</button><button class="btn" id="next">Show my set-up</button></div>`;
+  } else {
+    renderResult();
+  }
+}
+
+function syncNext(){
+  const n = $("#next"), need = $("#need");
+  if(S.step===1 && n){ const ok = S.concerns.length>0; n.disabled = !ok; if(need) need.hidden = ok; }
+}
+
+function summaryText(rec){
+  const L = [];
+  L.push("Sensor set-up (prototype, not clinically reviewed)");
+  if(rec.conditions.length) L.push("For: "+rec.conditions.map(c=>c.name).join(", "));
+  L.push("");
+  rec.items.forEach(i=>L.push(`${i.n}. ${i.name}${i.inKit?"":" (suggested extra, not in our kit)"} - ${i.label}. ${i.place}`));
+  L.push("");
+  L.push("Questions this answers:");
+  rec.coverage.forEach(c=>L.push(`- ${c.text} ${c.status==="full"?"":c.status==="partial"?"(partly)":"(not covered)"}`));
+  return L.join("\n");
+}
+
+function renderResult(){
+  const rec = recommend(S), st = $("#stage");
+  const kit = rec.items.filter(i=>i.inKit), ext = rec.items.filter(i=>!i.inKit);
+  const countLine = Object.entries(rec.counts).map(([t,n])=>`${n} × ${SENSOR_TYPES[t].name.toLowerCase()}`).join(", ");
+  const card = i=>`<li class="item ${i.inKit?"":"x"}"><span class="n" aria-hidden="true">${i.n}</span><div>
+      <h3>${esc(i.name)}${i.label?": "+esc(i.label):""}</h3>
+      <p class="pl"><b>Where:</b> ${esc(i.place)}</p>
+      <p class="why"><b>Answers:</b> ${i.why.map(w=>w==="package"?"Part of the usual set-up for the condition you chose":esc(concernById(w).text)).join(" &middot; ")}</p>
+      <p class="mo">${esc(i.model)}${i.note?` &middot; ${esc(i.note)}`:""}</p></div></li>`;
+  const cov = rec.coverage.map(c=>`<li class="cv ${c.status}"><span class="pill">${c.status==="full"?"Covered":c.status==="partial"?"Partly":"Not covered"}</span><span>${esc(c.text)}</span></li>`).join("");
+  const todo = [];
+  todo.push("What counts as “too long” or “too late” for each alert is a placeholder until the clinical partners confirm it.");
+  if(rec.flags.consentRooms) todo.push("Sensors in the bedroom or bathroom need the patient’s and family’s agreement. What consent is needed is still to be confirmed.");
+  if(rec.flags.wearableUnsure) todo.push("Check that the patient will keep the wrist device on. This is an open question for clinical partners, especially for dementia.");
+  if(rec.flags.wearableDeclined) todo.push("Without the wearable there is no call-for-help button or fall detection. Another way for the patient to ask for help needs agreeing with clinical partners.");
+  if(rec.flags.hasExtras) todo.push("The suggested extras are not in our ordered kit and are outside what the project has bought so far.");
+  if(rec.dropped.length) todo.push("Left out because the home does not have the room or door: "+rec.dropped.map(d=>d.label).join("; ")+".");
+  todo.push("Who is alerted at night, and for which events, is still to be agreed.");
+  st.innerHTML = `<h2 id="stage-h">Your suggested set-up</h2>
+    <p class="hint">${rec.items.length?`${kit.length} from our kit${ext.length?` and ${ext.length} suggested extra${ext.length>1?"s":""}`:""}: ${esc(countLine)}.`:"Nothing to suggest yet. Go back and choose at least one question."}</p>
+    ${kit.length?`<h3 class="sec">In our ordered kit</h3><ol class="items">${kit.map(card).join("")}</ol>`:""}
+    ${ext.length?`<h3 class="sec">Suggested extras, not ordered</h3><ol class="items">${ext.map(card).join("")}</ol>`:""}
+    <h3 class="sec">What this set-up can tell you</h3><ul class="cvs">${cov||"<li>No questions chosen.</li>"}</ul>
+    <h3 class="sec">To confirm with clinical partners</h3><ul class="todo">${todo.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>
+    <div class="nav"><button class="btn ghost" id="back">Change my answers</button><button class="btn" id="copy">Copy this list</button><button class="link" id="again">Start again</button><span class="note" id="copied" role="status"></span></div>
+    <details class="full"><summary>See the full sensor table from the guide</summary><div class="tw"><table><thead><tr><th>Sensor</th><th>Helps with</th><th>Watches</th><th>In our kit?</th></tr></thead><tbody>${FULL_TABLE.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join("")}</tbody></table></div></details>`;
+}
+
+const FULL_TABLE = [
+ ["Door/window contact sensor (Shelly BLU Door/Window)","Dementia; frailty and falls risk; palliative care","Front or back door opening, especially at night; fridge opening; bathroom door (time inside)","Yes"],
+ ["Motion sensor (Shelly BLU Motion)","All four conditions","Movement between rooms; daily routine; night-time movement; no movement by a set time in the morning","Yes"],
+ ["Presence sensor, mmWave (SONOFF SNZB-06P)","Frailty and falls risk; Parkinson's; palliative care","Whether someone is in a room even when still; long periods without movement","Yes (distance and fall reporting not confirmed)"],
+ ["Bed or chair sensor","Dementia; Parkinson's; palliative care; frailty and falls risk","Time in bed; getting up at night; leaving the bed or chair; restless nights","Yes (exact model still to confirm)"],
+ ["Wearable (LILYGO T-Watch S3 Plus)","Frailty and falls risk; Parkinson's; dementia; palliative care","Activity level; possible fall detection and call-for-help button; vibrating alert","Yes"],
+ ["Home display (ESP32 with E-Ink screen)","Dementia; all others","Not a sensor. Shows the care schedule and alerts","Yes"],
+ ["Smart plug with power reading","Dementia; frailty and falls risk","Kettle or cooker use; appliance left on","No (suggested)"],
+ ["Water leak sensor","Dementia","Taps left running; overflow","No (suggested)"],
+ ["Temperature and humidity sensor","Frailty and falls risk; palliative care","Room too cold or too hot","No (suggested)"]
+];
+
+/* ---------- Events ---------- */
+document.addEventListener("change", e=>{
+  const t = e.target;
+  if(t.name==="cond"){ toggleCondition(S, t.value, t.checked); }
+  else if(t.name==="concern"){ S.concerns = t.checked ? [...new Set([...S.concerns,t.value])] : S.concerns.filter(c=>c!==t.value); syncNext(); }
+  else if(t.name==="room"){ S.rooms[t.value] = t.checked; }
+  else if(t.name==="backDoor"){ S.backDoor = t.checked; }
+  else if(t.name==="wear"){ S.wearable = t.value; }
+  else if(t.name==="display"){ S.display = t.checked; S.displayTouched = true; }
+  else return;
+  drawPlan(recommend(S));
+});
+document.addEventListener("click", async e=>{
+  const id = e.target.id;
+  if(id==="next") go(Math.min(3,S.step+1));
+  else if(id==="back") go(Math.max(0,S.step-1));
+  else if(id==="again"){ Object.assign(S,newState()); drawPlan(recommend(S)); go(0); }
+  else if(id==="example"){
+    Object.assign(S,newState()); toggleCondition(S,"dementia",true); drawPlan(recommend(S)); go(3);
+  } else if(id==="copy"){
+    const out = $("#copied");
+    try{ await navigator.clipboard.writeText(summaryText(recommend(S))); out.textContent = "Copied."; }
+    catch(_){ out.textContent = "Copying is blocked here. Select the list and copy it by hand."; }
+  }
+});
+/* result-step styles are added once */
+const css = document.createElement("style");
+css.textContent = `
+.sec{font-size:18px;margin:22px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+.items{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.item{display:flex;gap:14px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--surface)}
+.item.x{border-style:dashed;border-color:var(--extra);background:var(--extra-soft)}
+.item .n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700}
+.item.x .n{background:var(--surface);color:var(--extra);border:3px dashed var(--extra)}
+.item h3{font-size:18px}.item p{margin:4px 0 0;font-size:16px}.item .mo{color:var(--muted);font-size:14px}
+.cvs,.todo{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.cv{display:flex;gap:10px;font-size:16px;align-items:baseline}.cv .pill{flex:none;width:96px;text-align:center;font-size:13px;font-weight:700;border-radius:99px;padding:1px 0;border:2px solid var(--accent);color:var(--accent)}
+.cv.partial .pill{border-color:var(--extra);color:var(--extra);border-style:dashed}.cv.none .pill{border-color:var(--ink);background:var(--ink);color:var(--surface)}
+.todo li{font-size:16px;padding-left:18px;position:relative}.todo li::before{content:"";position:absolute;left:2px;top:.62em;width:7px;height:7px;border-radius:50%;background:var(--extra)}
+.full{margin-top:18px}.full summary{cursor:pointer;color:var(--accent);font-weight:700}
+.tw{overflow-x:auto;margin-top:8px}.tw table{border-collapse:collapse;min-width:560px;font-size:14px}
+.tw th,.tw td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}.tw th{background:var(--accent-soft)}
+`;
+document.head.appendChild(css);
+renderSteps(); renderStage(); drawPlan(recommend(S));
+</script>
+</body>
+</html>
